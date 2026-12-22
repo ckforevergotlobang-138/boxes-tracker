@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Box delivery tracker</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Saira+Stencil+One&display=swap">
+<link rel="stylesheet" href="/styles.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header class="band"><div class="in">
+  <div class="top"><h1>Box delivery tracker</h1><button id="newBtn" type="button">New delivery</button></div>
+  <div class="scene">
+    <section aria-labelledby="outH"><h2 id="outH">Boxes with customers</h2><div class="boxes" id="boxes"></div></section>
+    <dl class="money">
+      <div><dt>Deposits held</dt><dd id="mHeld">–</dd></div>
+      <div><dt>Deposits to collect</dt><dd id="mOwed">–</dd></div>
+      <div><dt>Refunds to pay</dt><dd id="mDue">–</dd></div>
+    </dl>
+  </div>
+</div></header>
+
+<main class="in">
+  <p class="note" id="msg" role="status">Loading deliveries…</p>
+  <div class="tools">
+    <button id="findBtn" class="find" type="button" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><span>Search customers</span><kbd id="kbd"></kbd></button>
+    <select id="sort" aria-label="Sort"><option value="new">Newest delivery first</option><option value="old">Oldest delivery first</option><option value="move">Earliest moving date first</option></select>
+  </div>
+  <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
+  <ul id="list"></ul>
+  <div class="empty" id="empty" hidden></div>
+  <div class="foot"><button class="txt" id="more" type="button" hidden>Show more</button><button class="txt" id="csv" type="button" hidden>Download all as CSV</button><button class="txt" id="rateBtn" type="button">Deposit rates</button><button class="txt" id="outBtn" type="button">Sign out</button></div>
+</main>
+
+<dialog id="dDlg" aria-labelledby="dH"><form id="dForm" novalidate>
+  <header><h2 id="dH">New delivery</h2><button type="button" data-x>Cancel</button></header>
+  <div class="b">
+    <div class="two">
+      <div><label for="fName">Contact person</label><input id="fName" autocomplete="off" maxlength="120"></div>
+      <div><label for="fPhone">Contact number</label><input id="fPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="40"></div>
+    </div>
+    <div><label for="fAddr">Delivery address</label><textarea id="fAddr" rows="2" maxlength="400" placeholder="Block, street, unit number, postal code"></textarea></div>
+    <div class="two"><div><label for="fDate">Date of delivery</label><input id="fDate" type="date"></div>
+    <div><label for="fMove">Customer moving date <span class="opt">(if known)</span></label><input id="fMove" type="date"></div></div>
+    <div><div class="lab">Boxes sent</div><div class="qty" id="dQty"></div></div>
+    <div class="sum"><span>Deposit <span class="opt" id="dCount"></span></span><b id="dTotal">$0</b></div>
+    <div><label for="fDep">Deposit collected by</label><select id="fDep"></select></div>
+    <div><label for="fNote">Note <span class="opt">(optional)</span></label><input id="fNote" maxlength="300" autocomplete="off"></div>
+    <p class="err" id="dErr" role="alert"></p>
+    <div class="acts"><button class="go" id="dSave">Save delivery</button></div>
+  </div></form></dialog>
+
+<dialog id="vDlg" aria-labelledby="vH"><header><h2 id="vH"></h2><button type="button" data-x>Close</button></header><div class="b" id="vBody"></div></dialog>
+
+<dialog id="rDlg" aria-labelledby="rH"><form id="rForm" novalidate>
+  <header><h2 id="rH">Collect boxes</h2><button type="button" data-x>Cancel</button></header>
+  <div class="b">
+    <p id="rWho"></p>
+    <div><div class="acts" style="justify-content:space-between;align-items:center"><span class="lab">Boxes collected</span><button type="button" id="rAll">All returned</button></div>
+    <div class="qty" id="rQty" style="margin-top:8px"></div></div>
+    <div><label for="rDate">Date of return</label><input id="rDate" type="date"></div>
+    <div id="rDepW"><label for="rDep">Deposit collected from customer?</label><select id="rDep"></select><p class="sub" style="margin-top:6px">This deposit is not marked as collected. There is no refund until it is.</p></div>
+    <div class="sum"><span id="rLab">Refund to customer</span><b id="rTotal">$0</b></div>
+    <p class="sub" id="rHint"></p><div id="rPayW"><label for="rPay">Refund paid by</label><select id="rPay"></select></div>
+    <p class="err" id="rErr" role="alert"></p>
+    <div class="acts"><button class="go" id="rSave">Save return</button></div>
+  </div></form></dialog>
+
+<dialog id="pDlg" aria-labelledby="pH"><form id="pForm" novalidate>
+  <header><h2 id="pH">Deposit rates</h2><button type="button" data-x>Cancel</button></header>
+  <div class="b"><div class="two">
+    <div><label for="pNew">New box ($)</label><input id="pNew" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div><label for="pRec">Recycled box ($)</label><input id="pRec" type="number" min="0" step="0.01" inputmode="decimal"></div></div>
+    <p class="sub">Used for new deliveries only. Deliveries already saved keep the rate the customer paid.</p>
+    <p class="err" id="pErr" role="alert"></p>
+    <div class="acts"><button class="go" id="pSave">Save rates</button></div>
+  </div></form></dialog>
+<dialog id="sDlg" aria-label="Search customers">
+  <div class="sbar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Name, number or address" aria-label="Search by name, number or address" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list"><button type="button" data-x>Close</button></div>
+  <p class="sub" id="hitNote" role="status"></p>
+  <div id="hits" role="listbox" aria-label="Customers"></div>
+</dialog>
+
+<dialog id="lDlg" aria-labelledby="lH"><form id="lForm" novalidate>
+  <header><h2 id="lH">Sign in</h2></header>
+  <div class="b"><p id="lText">Enter the staff password to open the box tracker.</p>
+    <div id="lBox"><label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password" maxlength="200"></div>
+    <p class="err" id="lErr" role="alert"></p>
+    <div class="acts"><button class="go" id="lGo">Sign in</button></div>
+  </div></form></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

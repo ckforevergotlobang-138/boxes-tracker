@@ -1,0 +1,13 @@
+{
+  "name": "boxes-tracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tracks moving boxes sent to customers, boxes returned, deposits and refunds.",
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "build": "node scripts/check-storage.js",
+    "test": "node --test"
+  },
+  "dependencies": { "@vercel/blob": "^2.9.0" }
+}
