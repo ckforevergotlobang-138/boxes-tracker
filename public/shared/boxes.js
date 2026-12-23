@@ -14,10 +14,16 @@ export const rate = (o, k) => num(k[1] === 'n' ? o.rates?.new : o.rates?.recycle
 export const value = (o, q) => cents(T.reduce((a, [k]) => a + num(q?.[k]) * rate(o, k), 0));
 export const count = q => T.reduce((a, [k]) => a + num(q?.[k]), 0);
 
+// The mobile number identifies a customer: spaces, dashes and a leading +65 make no difference.
+export const phoneKey = p => { const d = String(p ?? '').replace(/\D/g, ''); return d.length === 10 && d.startsWith('65') ? d.slice(2) : d; };
+
 export const today = () => {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 };
+
+/** The other unfinished delivery that already uses this mobile number, if any. */
+export const sameNumber = (list, id, phone) => list.find(o => o.id !== id && phoneKey(o.phone) === phoneKey(phone) && (c => c.nOut > 0 || c.due > 0)(calc(o)));
 
 /** Everything the app shows about one delivery, worked out from its record. */
 export function calc(o) {

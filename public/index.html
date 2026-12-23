@@ -26,7 +26,7 @@
 <main class="in">
   <p class="note" id="msg" role="status">Loading deliveries…</p>
   <div class="tools">
-    <button id="findBtn" class="find" type="button" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><span>Search customers</span><kbd id="kbd"></kbd></button>
+    <button id="findBtn" class="find" type="button" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><span>Search by mobile number</span><kbd id="kbd"></kbd></button>
     <select id="sort" aria-label="Sort"><option value="new">Newest delivery first</option><option value="old">Oldest delivery first</option><option value="move">Earliest moving date first</option></select>
   </div>
   <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
@@ -39,10 +39,12 @@
   <header><h2 id="dH">New delivery</h2><button type="button" data-x>Cancel</button></header>
   <div class="b">
     <div class="two">
+      <div><label for="fPhone">Mobile number</label><input id="fPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="40"></div>
       <div><label for="fName">Contact person</label><input id="fName" autocomplete="off" maxlength="120"></div>
-      <div><label for="fPhone">Contact number</label><input id="fPhone" type="tel" inputmode="tel" autocomplete="off" maxlength="40"></div>
     </div>
-    <div><label for="fAddr">Delivery address</label><textarea id="fAddr" rows="2" maxlength="400" placeholder="Block, street, unit number, postal code"></textarea></div>
+    <div class="note" id="dSame" hidden></div>
+    <div><label for="fAddr">Delivery address</label><textarea id="fAddr" rows="2" maxlength="400" placeholder="Where the boxes are sent"></textarea></div>
+    <div><label for="fCol">Collection address <span class="opt">(if known)</span></label><textarea id="fCol" rows="2" maxlength="400" placeholder="Where the boxes are collected after the move"></textarea></div>
     <div class="two"><div><label for="fDate">Date of delivery</label><input id="fDate" type="date"></div>
     <div><label for="fMove">Customer moving date <span class="opt">(if known)</span></label><input id="fMove" type="date"></div></div>
     <div><div class="lab">Boxes sent</div><div class="qty" id="dQty"></div></div>
@@ -61,6 +63,7 @@
     <p id="rWho"></p>
     <div><div class="acts" style="justify-content:space-between;align-items:center"><span class="lab">Boxes collected</span><button type="button" id="rAll">All returned</button></div>
     <div class="qty" id="rQty" style="margin-top:8px"></div></div>
+    <div><div class="acts" style="justify-content:space-between;align-items:center;margin-bottom:8px"><label for="rCol" style="margin:0">Collection address</label><button type="button" id="rSame">Same as delivery</button></div><textarea id="rCol" rows="2" maxlength="400" placeholder="Where the boxes are collected"></textarea></div>
     <div><label for="rDate">Date of return</label><input id="rDate" type="date"></div>
     <div id="rDepW"><label for="rDep">Deposit collected from customer?</label><select id="rDep"></select><p class="sub" style="margin-top:6px">This deposit is not marked as collected. There is no refund until it is.</p></div>
     <div class="sum"><span id="rLab">Refund to customer</span><b id="rTotal">$0</b></div>
@@ -79,10 +82,14 @@
     <div class="acts"><button class="go" id="pSave">Save rates</button></div>
   </div></form></dialog>
 <dialog id="sDlg" aria-label="Search customers">
-  <div class="sbar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><input id="q" type="text" inputmode="search" enterkeyhint="search" placeholder="Name, number or address" aria-label="Search by name, number or address" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list"><button type="button" data-x>Close</button></div>
+  <div class="sbar"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4.5 4.5"/></svg><input id="q" type="text" inputmode="tel" enterkeyhint="search" placeholder="Mobile number" aria-label="Search by mobile number" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list"><button type="button" data-x>Close</button></div>
   <p class="sub" id="hitNote" role="status"></p>
   <div id="hits" role="listbox" aria-label="Customers"></div>
 </dialog>
+
+<dialog id="cDlg" aria-labelledby="cH"><header><h2 id="cH">Delete this entry?</h2></header>
+  <div class="b"><p id="cText"></p><p class="err" id="cErr" role="alert"></p>
+    <div class="acts"><button type="button" class="stop" id="cGo">Delete entry</button><button type="button" data-x>Cancel</button></div></div></dialog>
 
 <dialog id="lDlg" aria-labelledby="lH"><form id="lForm" novalidate>
   <header><h2 id="lH">Sign in</h2></header>

@@ -1,4 +1,4 @@
-import {T,PAY,DEFAULT_RATES,num,cents,rate,value,count,today,calc} from './shared/boxes.js';
+import {T,PAY,DEFAULT_RATES,num,cents,rate,value,count,today,calc,phoneKey,sameNumber} from './shared/boxes.js';
 import {api,newId} from './api.js';
 
 const $=id=>document.getElementById(id);
@@ -18,6 +18,7 @@ let ready=false,orders=[],rates={...DEFAULT_RATES},tab='out',shown=60,openId=nul
 const words=q=>T.filter(([k])=>num(q?.[k])).map(([k,s,t])=>`${num(q[k])} ${s.toLowerCase()} ${t.toLowerCase()}`).join(', ');
 const boxTable=(o,c)=>`<table class="mini"><thead><tr><th>Boxes</th><th>Sent</th><th>Back</th><th>${o.closed?'Kept':'Out'}</th></tr></thead>${['New','Recycled'].map(g=>{const l=T.filter(([k,,t])=>t===g&&num(o.sent?.[k]));if(!l.length)return '';const sum=q=>l.reduce((a,[k])=>a+num(q[k]),0);
   return `<tbody><tr class="grp"><td>${g}, ${usd(rate(o,l[0][0]))} each</td><td>${sum(o.sent)}</td><td>${sum(c.back)}</td><td>${sum(c.left)}</td></tr>${l.map(([k,s])=>`<tr><td><span class="z${k[0]}">${carton(k)}</span>${s}</td><td>${num(o.sent[k])}</td><td>${c.back[k]}</td><td>${c.left[k]}</td></tr>`).join('')}</tbody>`}).join('')}</table>`;
+const addresses=o=>`<div class="addr"><span>Deliver to:</span> ${esc(o.address)}</div>${o.collect?`<div class="addr"><span>Collect from:</span> ${esc(o.collect)}</div>`:''}`;
 const by=id=>orders.find(o=>o.id===id);
 
 /* ---------- list ---------- */
@@ -32,12 +33,12 @@ function render(){
   const dir=$('sort').value==='old'?1:-1;
   rows.sort((a,b)=>$('sort').value==='move'?String(a.move||'9999').localeCompare(String(b.move||'9999')):dir*(String(a.date).localeCompare(String(b.date))||num(a.at)-num(b.at)));
   $('list').innerHTML=rows.slice(0,shown).map(o=>{const c=o.c;
-    return `<li><div><button type="button" class="who" data-open="${esc(o.id)}">${esc(o.name)}</button><div class="sub">${esc(o.phone)}</div><div class="sub">${esc(o.address)}</div><div class="sub">${c.soon?'Delivery on':'Delivered'} ${esc(nice(o.date))}</div>${o.move?`<div class="sub">Moving date ${esc(nice(o.move))}</div>`:''}</div>
+    return `<li><div><button type="button" class="who" data-open="${esc(o.id)}">${esc(o.name)}</button><div class="big">${esc(o.phone)}</div>${addresses(o)}<div class="sub">${c.soon?'Delivery on':'Delivered'} ${esc(nice(o.date))}</div>${o.move?`<div class="sub">Moving date ${esc(nice(o.move))}</div>`:''}</div>
     <div>${boxTable(o,c)}${c.got?`<div class="dep">Deposit collected <b>${usd(c.total)}</b> (${esc(o.deposit)})</div>`:''}${c.due?`<div class="red">Refund ${usd(c.due)} to pay</div>`:''}${c.owed?`<div class="red">Deposit ${usd(c.owed)} not collected yet</div>`:''}${c.rf?`<div>Refund <b>${usd(c.paid)}</b> paid (${esc(c.rf.paidBy)})</div>`:''}</div>
-    ${c.nOut?`<button type="button" data-ret="${esc(o.id)}">Collect boxes</button>`:`<button type="button" data-open="${esc(o.id)}">${c.due?'Pay refund':'View'}</button>`}</li>`}).join('');
+    <div class="side">${c.nOut?`<button type="button" data-ret="${esc(o.id)}">Collect boxes</button>`:`<button type="button" data-open="${esc(o.id)}">${c.due?'Pay refund':'View'}</button>`}<button type="button" class="txt" data-edit="${esc(o.id)}" aria-label="Edit ${esc(o.name)}">Edit</button><button type="button" class="txt" data-del="${esc(o.id)}" aria-label="Delete ${esc(o.name)}">Delete</button></div></li>`}).join('');
   $('more').hidden=rows.length<=shown;$('csv').hidden=!orders.length;
   const e=$('empty');e.hidden=!ready||rows.length>0;
-  if(!e.hidden)e.innerHTML=!orders.length?`${carton('bn')}<h2>No deliveries yet</h2><p>Add one each time boxes go out. When the customer returns them, find the name here and tap Collect boxes.</p><button type="button" class="go" data-new>Add first delivery</button>`:`<p>${tab==='due'?'No refunds to pay.':tab==='out'?'No boxes are out with customers.':'Nothing here yet.'}</p>`;
+  if(!e.hidden)e.innerHTML=!orders.length?`${carton('bn')}<h2>No deliveries yet</h2><p>Add one each time boxes go out. When the customer returns them, search their mobile number and tap Collect boxes.</p><button type="button" class="go" data-new>Add first delivery</button>`:`<p>${tab==='due'?'No refunds to pay.':tab==='out'?'No boxes are out with customers.':'Nothing here yet.'}</p>`;
   if(openId){if(by(openId))drawView();else{openId=null;$('vDlg').close()}}
   if($('sDlg').open)search(true);
 }
@@ -48,13 +49,13 @@ function drawView(){
   const o=by(openId),c=o.c||(o.c=calc(o));$('vH').textContent=o.name;
   const act=document.activeElement?.dataset?.do;
   const ask=(key,label,q,yes)=>sure===key?`<span class="lab" style="flex-basis:100%;margin:0">${q}</span><button type="button" data-do="${key}">${yes}</button><button type="button" data-do="no">Cancel</button>`:`<button type="button" data-do="ask|${key}">${label}</button>`;
-  $('vBody').innerHTML=`<div><a href="tel:${esc(String(o.phone).replace(/[^\d+]/g,''))}" style="color:var(--link);font-weight:600">${esc(o.phone)}</a><p style="overflow-wrap:anywhere">${esc(o.address)}</p><p class="sub">${c.soon?'Delivery on':'Delivered'} ${esc(nice(o.date))}</p><p class="sub">Moving date ${o.move?esc(nice(o.move)):'not set'}</p>${o.note?`<p class="sub">Note: ${esc(o.note)}</p>`:''}</div>
+  $('vBody').innerHTML=`<div><a href="tel:${esc(String(o.phone).replace(/[^\d+]/g,''))}" style="color:var(--link);font-weight:600">${esc(o.phone)}</a>${addresses(o)}<p class="sub">${c.soon?'Delivery on':'Delivered'} ${esc(nice(o.date))}</p><p class="sub">Moving date ${o.move?esc(nice(o.move)):'not set'}</p>${o.note?`<p class="sub">Note: ${esc(o.note)}</p>`:''}</div>
   ${boxTable(o,c)}
   ${c.got?`<table class="cash"><tbody><tr><td>Deposit collected (${esc(o.deposit)})</td><td>${usd(c.total)}</td></tr><tr><td>For boxes returned${c.nOut?' so far':''}</td><td>${usd(c.backValue)}</td></tr>${count(c.left)?`<tr><td>For boxes ${o.closed?'the customer kept':'still out'}</td><td>${usd(value(o,c.left))}</td></tr>`:''}</tbody></table>`:`<div><p class="red" style="margin-bottom:8px">Deposit ${usd(c.total)} not collected yet</p><p class="lab">Mark as collected by</p><div class="acts">${PAY.map(p=>`<button type="button" data-do="dep|${p}">${p}</button>`).join('')}</div></div>`}
   ${c.rf?`<div><p class="big">Refund ${usd(c.paid)} paid by ${esc(c.rf.paidBy)} on ${esc(nice(c.rf.paidOn))}</p><button type="button" class="txt" data-do="unpay">Mark refund as not paid</button></div>`:c.due?`<div><p class="red" style="margin-bottom:8px">Refund ${usd(c.due)} to pay</p><p class="lab">Mark as paid by</p><div class="acts">${PAY.map(p=>`<button type="button" data-do="pay|${p}">${p}</button>`).join('')}</div></div>`:c.got&&c.nOut?`<p class="sub">Refund is paid one time, after all boxes are back.</p>`:''}
   ${c.nOut?`<div class="acts"><button type="button" class="go" data-do="collect">Collect boxes</button></div>`:''}
-  ${c.rets.length?`<h3>Returns</h3>`+c.rets.map(r=>`<div class="ret"><div><b>${esc(nice(r.date))}</b>: ${esc(words(r.qty))}</div>${c.rf?'':`<div class="acts">${sure==='void|'+r.id?`<span class="lab" style="flex-basis:100%;margin:0">Remove this return? The boxes go back to still out.</span><button type="button" data-do="void|${esc(r.id)}">Remove return</button><button type="button" data-do="no">Cancel</button>`:`<button type="button" class="txt" data-do="ask|void|${esc(r.id)}">Remove return</button>`}</div>`}</div>`).join(''):''}
-  <div class="ret"><div class="acts"><button type="button" data-do="edit">Edit details</button>${o.closed?c.rf?'':`<button type="button" data-do="reopen">Reopen</button>`:c.nOut&&!c.soon?ask('close','Customer keeps the rest',`Close this delivery? The customer keeps ${plural(c.nOut)}.${c.got?` You keep ${usd(value(o,c.out))} and refund ${usd(c.backValue)}.`:''}`,'Close delivery'):''}${ask('del','Delete','Delete this customer record and its returns? This cannot be undone.','Delete record')}</div></div><p class="err" id="vErr" role="alert"></p>`;
+  ${c.rets.length?`<h3>Returns</h3>`+c.rets.map(r=>`<div class="ret"><div><b>${esc(nice(r.date))}</b>: ${esc(words(r.qty))}</div>${r.address?`<div class="addr"><span>Collected from:</span> ${esc(r.address)}</div>`:''}<div class="acts">${o.closed?'':`<button type="button" class="txt" data-do="fix|${esc(r.id)}">Edit return</button>`}${c.rf?'':sure==='void|'+r.id?`<span class="lab" style="flex-basis:100%;margin:0">Delete this return? The boxes go back to still out.</span><button type="button" data-do="void|${esc(r.id)}">Delete return</button><button type="button" data-do="no">Cancel</button>`:`<button type="button" class="txt" data-do="ask|void|${esc(r.id)}">Delete return</button>`}</div></div>`).join(''):''}
+  <div class="ret"><div class="acts"><button type="button" data-do="edit">Edit details</button>${o.closed?c.rf?'':`<button type="button" data-do="reopen">Reopen</button>`:c.nOut&&!c.soon?ask('close','Customer keeps the rest',`Close this delivery? The customer keeps ${plural(c.nOut)}.${c.got?` You keep ${usd(value(o,c.out))} and refund ${usd(c.backValue)}.`:''}`,'Close delivery'):''}<button type="button" data-del="${esc(o.id)}">Delete</button></div></div><p class="err" id="vErr" role="alert"></p>`;
   if(act)[...$('vBody').querySelectorAll('[data-do]')].find(b=>b.dataset.do===act)?.focus();
 }
 function view(id){openId=id;sure='';drawView();if(!$('vDlg').open)$('vDlg').showModal()}
@@ -83,7 +84,7 @@ const opts=(el,first)=>el.innerHTML=(first?`<option value="">${first}</option>`:
 opts($('fDep'),'Not collected yet');opts($('rDep'),'Not collected');opts($('rPay'),'Not paid yet');
 
 /* ---------- delivery form ---------- */
-const F={name:'fName',phone:'fPhone',address:'fAddr',date:'fDate',move:'fMove',deposit:'fDep',note:'fNote'};
+const F={name:'fName',phone:'fPhone',address:'fAddr',collect:'fCol',date:'fDate',move:'fMove',deposit:'fDep',note:'fNote'};
 function deliveryForm(id,vals){
   const o=id&&by(id),r=o?o.rates:(vals?.rates||rates);
   form={kind:'d',id:id||null,newId:id?null:newId(),rates:{...r}};
@@ -91,16 +92,21 @@ function deliveryForm(id,vals){
   steppers($('dQty'),'d_',T.map(([k,s,t])=>[k,s,t,`${usd(rate(form,k))} deposit each`,9999]));
   const v=vals||o||{date:today()};
   for(const k in F)$(F[k]).value=v[k]??'';
-  writeQ('d_',v.sent);dSum();$('dDlg').showModal();if(!o)$('fName').focus();
+  writeQ('d_',v.sent);dSum();dSame();$('dDlg').showModal();if(!o)$('fPhone').focus();
 }
 function dSum(){const q=readQ('d_'),n=count(q);$('dTotal').textContent=usd(value(form,q));$('dCount').textContent=n?'for '+plural(n):''}
 $('dQty').addEventListener('input',dSum);
+// One mobile number, one unfinished delivery: point to the existing one while typing.
+function dSame(){const p=$('fPhone').value,o=phoneKey(p).length>=8&&sameNumber(orders,form.id,p);$('dSame').hidden=!o;
+  $('dSame').innerHTML=o?`<p>This mobile number already has a delivery for <b>${esc(o.name)}</b>. To send more boxes, edit that one.</p><button type="button" class="txt" data-go="${esc(o.id)}">Open ${esc(o.name)}</button>`:'';return o}
+$('fPhone').addEventListener('input',dSame);
 const readD=()=>({...Object.fromEntries(Object.entries(F).map(([k,i])=>[k,$(i).value.trim()])),sent:readQ('d_')});
 $('dForm').addEventListener('submit',async e=>{e.preventDefault();
   const v=readD(),bad=(t,i)=>{$('dErr').textContent=t;$(i)?.focus()},o=form.id&&by(form.id);
   if(form.id&&!o)return bad('This record was deleted by someone else.');
   if(!v.name)return bad('Enter the contact person.','fName');
-  if(v.phone.replace(/\D/g,'').length<8)return bad('Enter a contact number with at least 8 digits.','fPhone');
+  if(phoneKey(v.phone).length<8)return bad('Enter a mobile number with at least 8 digits.','fPhone');
+  if((!o||phoneKey(o.phone)!==phoneKey(v.phone))&&dSame())return bad('This mobile number is already in use.','fPhone');
   if(!v.address)return bad('Enter the delivery address.','fAddr');
   if(!day(v.date))return bad('Choose the date of delivery.','fDate');
   if(v.move&&v.move<v.date)return bad('The moving date is before the delivery date. Check both dates.','fMove');
@@ -114,33 +120,40 @@ $('dForm').addEventListener('submit',async e=>{e.preventDefault();
 });
 
 /* ---------- return form ---------- */
-function returnForm(id,vals){
-  const o=by(id);if(!o)return;const c=calc(o);
-  form={kind:'r',id,rid:newId()};
-  $('rErr').textContent='';$('rWho').innerHTML=`<b>${esc(o.name)}</b>, ${esc(o.phone)}<br><span class="sub">${esc(o.address)}<br>${c.soon?'Delivery on':'Delivered'} ${esc(nice(o.date))}${o.move?`<br>Moving date ${esc(nice(o.move))}`:''}</span>`;
+// When a return is being edited, the sums start from the record without that return.
+const base=o=>form.edit&&o.returns?.[form.rid]?{...o,returns:{...o.returns,[form.rid]:{void:true}}}:o;
+function returnForm(id,vals,edit){
+  const o=by(id);if(!o)return;const old=edit&&o.returns?.[edit];if(edit&&!old)return;
+  form={kind:'r',id,rid:edit||newId(),edit:!!edit};vals=vals||old;const c=calc(base(o));
+  $('rH').textContent=edit?'Edit return':'Collect boxes';$('rSave').textContent=edit?'Save changes':'Save return';
+  $('rErr').textContent='';$('rWho').innerHTML=`<b>${esc(o.name)}</b>, ${esc(o.phone)}<br><span class="sub">Delivered to: ${esc(o.address)}<br>${c.soon?'Delivery on':'Delivered'} ${esc(nice(o.date))}${o.move?`<br>Moving date ${esc(nice(o.move))}`:''}</span>`;
   steppers($('rQty'),'r_',T.filter(([k])=>c.left[k]).map(([k,s,t])=>[k,s,t,`${c.left[k]} still out, ${usd(rate(o,k))} each`,c.left[k]]));
-  writeQ('r_',vals?.qty);$('rDate').value=vals?.date||today();$('rDep').value=vals?.deposit||'';$('rPay').value=vals?.paidBy||'';
+  writeQ('r_',vals?.qty);$('rCol').value=vals?.address??(edit?'':o.collect||'');$('rDate').value=vals?.date||today();$('rDep').value=vals?.deposit||'';$('rPay').value=vals?.paidBy||'';
   $('rDepW').hidden=c.got;rSum();if($('vDlg').open){openId=null;$('vDlg').close()}$('rDlg').showModal();
 }
 const rGot=()=>PAY.includes(by(form.id)?.deposit)||!!$('rDep').value;
-function rAfter(o){const c=calc(o),q=readQ('r_'),left=T.reduce((a,[k])=>a+Math.max(0,c.left[k]-q[k]),0);return {left,last:!left&&count(q)>0,refund:cents(c.backValue+value(o,q)-c.paid)}}
-function rSum(){const o=by(form.id);if(!o)return;const a=rAfter(o),got=rGot();$('rTotal').textContent=usd(got?a.refund:0);$('rLab').textContent=a.last?'Refund to customer':'Refund so far';$('rHint').hidden=a.last||!got;$('rHint').textContent=`Do not refund yet. Pay one time, after all boxes are back. ${plural(a.left)} still out after this.`;$('rPayW').hidden=!got||!a.last}
+function rAfter(o){const c=calc(base(o)),q=readQ('r_'),left=T.reduce((a,[k])=>a+Math.max(0,c.left[k]-q[k]),0);return {left,last:!left&&count(q)>0,refund:cents(c.backValue+value(o,q)-c.paid)}}
+function rSum(){const o=by(form.id);if(!o)return;const rf=calc(o).rf;if(rf){$('rTotal').textContent=usd(rf.amount);$('rLab').textContent='Refund already paid';$('rHint').hidden=$('rPayW').hidden=true;return}
+  const a=rAfter(o),got=rGot();$('rTotal').textContent=usd(got?a.refund:0);$('rLab').textContent=a.last?'Refund to customer':'Refund so far';$('rHint').hidden=a.last||!got;$('rHint').textContent=`Do not refund yet. Pay one time, after all boxes are back. ${plural(a.left)} still out after this.`;$('rPayW').hidden=!got||!a.last}
 $('rForm').addEventListener('input',()=>{$('rErr').textContent='';rSum()});
 $('dForm').addEventListener('input',()=>$('dErr').textContent='');
-$('rAll').addEventListener('click',()=>{const o=by(form.id);if(o){writeQ('r_',calc(o).left);rSum()}});
-const readR=()=>({qty:readQ('r_'),date:$('rDate').value,deposit:$('rDep').value,paidBy:$('rPay').value});
+$('rSame').addEventListener('click',()=>{const o=by(form.id);if(o){$('rCol').value=o.address;$('rErr').textContent=''}});
+$('rAll').addEventListener('click',()=>{const o=by(form.id);if(o){writeQ('r_',calc(base(o)).left);rSum()}});
+const readR=()=>({qty:readQ('r_'),address:$('rCol').value.trim(),date:$('rDate').value,deposit:$('rDep').value,paidBy:$('rPay').value});
 $('rForm').addEventListener('submit',async e=>{e.preventDefault();
   const v=readR(),o=by(form.id),bad=(t,i)=>{$('rErr').textContent=t;$(i)?.focus()};
   if(!o)return bad('This record was deleted by someone else.');
-  const c=calc(o),got=rGot(),a=rAfter(o),paidBy=got&&a.last?v.paidBy:'';
+  const c=calc(base(o)),got=rGot(),a=rAfter(o),paidBy=got&&a.last?v.paidBy:'';
   if(!count(v.qty))return bad('Enter how many boxes came back.');
-  for(const [k,s,t] of T)if(v.qty[k]>c.left[k])return bad(`Only ${c.left[k]} ${s.toLowerCase()} ${t.toLowerCase()} still out.`,'r_'+k);
+  for(const [k,s,t] of T)if(v.qty[k]>c.left[k])return bad(`Only ${c.left[k]} ${s.toLowerCase()} ${t.toLowerCase()} ${form.edit?'can be returned':'still out'}.`,'r_'+k);
+  if(!v.address)return bad('Enter the collection address.','rCol');
   if(!day(v.date))return bad('Choose the date of return.','rDate');
   if(v.date<o.date)return bad(`The date of return is before the delivery date, ${nice(o.date)}. If the boxes went out earlier, change the delivery date in Edit details first.`,'rDate');
-  const f=form,patch={returns:{[f.rid]:{qty:v.qty,date:v.date}}};
-  if(paidBy)patch.refund={paidBy,paidOn:today()};
+  const f=form,patch={returns:{[f.rid]:{qty:v.qty,date:v.date,address:v.address}}};
+  if(!f.edit||calc(o).rets.at(-1)?.id===f.rid)patch.collect=v.address;
+  if(paidBy&&!c.rf)patch.refund={paidBy,paidOn:today()};
   if(!c.got&&v.deposit)patch.deposit=v.deposit;
-  if(await save('rErr',$('rSave'),()=>api.update(f.id,patch))){$('rDlg').close();toast(`${plural(count(v.qty))} collected. ${!a.last?`${a.left} still out`:!got?'All back, deposit was not collected':paidBy?`All back. Refund ${usd(a.refund)} paid by ${paidBy}`:`All back. Refund ${usd(a.refund)} to pay`}`)}
+  if(await save('rErr',$('rSave'),()=>api.update(f.id,patch))){$('rDlg').close();toast(f.edit?'Return changed':`${plural(count(v.qty))} collected. ${!a.last?`${a.left} still out`:!got?'All back, deposit was not collected':paidBy?`All back. Refund ${usd(a.refund)} paid by ${paidBy}`:`All back. Refund ${usd(a.refund)} to pay`}`)}
 });
 
 /* ---------- rates ---------- */
@@ -156,6 +169,9 @@ document.addEventListener('click',async e=>{
   else if('new' in d||b.id==='newBtn')deliveryForm();
   else if(d.open)view(d.open);
   else if(d.ret)returnForm(d.ret);
+  else if(d.edit)deliveryForm(d.edit);
+  else if(d.del)askDelete(d.del);
+  else if(d.go){$('dDlg').close();view(d.go)}
   else if(d.tab){tab=d.tab;shown=60;render()}
   else if(d.do){
     const id=openId,o=by(id),[a,x]=d.do.split('|');if(!o)return;const up=d=>api.update(id,d),run=(f,t)=>save('vErr',b,f).then(ok=>{if(ok){sure='';if(t)toast(t);if(openId&&by(openId))drawView()}return ok});
@@ -163,15 +179,19 @@ document.addEventListener('click',async e=>{
     else if(a==='no'){sure='';drawView()}
     else if(a==='edit'){openId=null;$('vDlg').close();deliveryForm(id)}
     else if(a==='collect')returnForm(id);
+    else if(a==='fix')returnForm(id,null,x);
     else if(a==='dep')run(()=>up({deposit:x}),'Deposit marked as collected');
     else if(a==='pay')run(()=>up({refund:{paidBy:x,paidOn:today()}}),'Refund marked as paid');
     else if(a==='unpay')run(()=>up({refund:null}),'Refund marked as not paid');
-    else if(a==='void')run(()=>up({returns:{[x]:{void:true}}}),'Return removed');
+    else if(a==='void')run(()=>up({returns:{[x]:{void:true}}}),'Return deleted');
     else if(a==='close')run(()=>up({closed:true}),'Delivery closed');
     else if(a==='reopen')run(()=>up({closed:false}),'Delivery reopened');
-    else if(a==='del')run(()=>api.remove(id),'Record deleted');
   }
 });
+let toDelete=null;
+function askDelete(id){const o=by(id);if(!o)return;const c=calc(o);toDelete=id;$('cErr').textContent='';
+  $('cText').innerHTML=`<b>${esc(o.name)}</b>, ${esc(o.phone)}<br>${c.nOut?`${plural(c.nOut)} still ${c.soon?'to deliver':'out'}. `:''}${c.held?`${usd(c.held)} deposit still held. `:''}The delivery and all its returns are deleted. This cannot be undone.`;$('cDlg').showModal()}
+$('cGo').addEventListener('click',async()=>{const id=toDelete,name=by(id)?.name;if(await save('cErr',$('cGo'),()=>api.remove(id))){$('cDlg').close();toast(`${name||'Entry'} deleted`)}});
 for(const i of ['dDlg','rDlg'])$(i).addEventListener('close',()=>form=null);
 $('vDlg').addEventListener('close',()=>{openId=null;sure=''});
 $('vDlg').addEventListener('click',e=>{if(e.target===$('vDlg'))$('vDlg').close()});
@@ -179,23 +199,23 @@ $('sort').addEventListener('change',render);
 $('more').addEventListener('click',()=>{shown+=60;render()});
 
 /* ---------- export ---------- */
-const flat=o=>{const c=calc(o),r={'Contact person':o.name,'Contact number':o.phone,'Address':o.address,'Date of delivery':o.date,'Moving date':o.move||''};
+const flat=o=>{const c=calc(o),r={'Contact person':o.name,'Mobile number':o.phone,'Delivery address':o.address,'Collection address':o.collect||'','Date of delivery':o.date,'Moving date':o.move||''};
   for(const [k,s,t] of T){const n=`${s} ${t.toLowerCase()}`;r[n+' sent']=num(o.sent?.[k]);r[n+' returned']=c.back[k]}
   return {...r,'Boxes still out':c.nOut,'Deposit ($)':c.total,'Deposit collected by':c.got?o.deposit:'Not collected','Last return':c.rets.at(-1)?.date||'','Refund paid ($)':c.paid,'Refund paid on':c.rf?.paidOn||'','Refund to pay ($)':c.due,'Status':c.nOut?(c.soon?'To deliver':'With customer'):c.due?'Refund to pay':o.closed?'Closed':'Done','Note':o.note||''}};
 $('csv').addEventListener('click',()=>{const rows=orders.map(flat),h=Object.keys(rows[0]),cell=v=>{v=String(v??'');if(/^[=+\-@\t\r]/.test(v)&&!/^\+[\d\s-]+$/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};
-  const url=URL.createObjectURL(new Blob(['\ufeff'+[h,...rows.map(r=>h.map(k=>r[k]))].map(r=>r.map(cell).join(',')).join('\r\n')],{type:'text/csv'}));
-  Object.assign(document.createElement('a'),{href:url,download:`box-deliveries-${today()}.csv`}).click();setTimeout(()=>URL.revokeObjectURL(url),5000)});
+  saveFile(`box-deliveries-${today()}.csv`,'\ufeff'+[h,...rows.map(r=>h.map(k=>r[k]))].map(r=>r.map(cell).join(',')).join('\r\n'))});
+let saveFile=(name,text)=>{const url=URL.createObjectURL(new Blob([text],{type:'text/csv'}));Object.assign(document.createElement('a'),{href:url,download:name}).click();setTimeout(()=>URL.revokeObjectURL(url),5000)};
 
 /* ---------- search pop-up ---------- */
 function mark(text,q){text=String(text??'');const i=q?text.toLowerCase().indexOf(q):-1;return i<0?esc(text):esc(text.slice(0,i))+'<mark>'+esc(text.slice(i,i+q.length))+'</mark>'+esc(text.slice(i+q.length))}
 function search(keep){
-  const q=$('q').value.trim().toLowerCase(),digits=q.replace(/\D/g,''),byPhone=digits.length>2&&/^[\d\s+()-]+$/.test(q),was=keep&&hits[active]?.id;
-  hits=orders.filter(o=>!q||[o.name,o.phone,o.address,o.note].some(t=>String(t).toLowerCase().includes(q))||(byPhone&&String(o.phone).replace(/\D/g,'').includes(digits)))
+  const q=$('q').value.trim().toLowerCase(),raw=q.replace(/\D/g,''),digits=q.startsWith('+65')?raw.slice(2):phoneKey(raw),byPhone=/^[\d\s+()-]+$/.test(q),was=keep&&hits[active]?.id;
+  hits=orders.filter(o=>!q||(byPhone?phoneKey(o.phone).includes(digits):[o.name,o.address,o.collect].some(t=>String(t??'').toLowerCase().includes(q))))
     .sort((a,b)=>(b.c.nOut>0)-(a.c.nOut>0)||String(b.date).localeCompare(a.date)||num(b.at)-num(a.at));
   const total=hits.length;hits=hits.slice(0,q?30:8);active=Math.max(0,hits.findIndex(o=>o.id===was));
-  $('hitNote').textContent=!orders.length?'No deliveries saved yet.':!q?'Latest customers':!total?'No customer matches. Try part of the name or number.':plural(total,'customer')+(total>30?' found, showing the first 30':' found');
+  $('hitNote').textContent=!orders.length?'No deliveries saved yet.':!q?'Latest customers':!total?'No customer has that mobile number.':plural(total,'customer')+(total>30?' found, showing the first 30':' found');
   $('hits').innerHTML=hits.map((o,i)=>{const c=o.c,by=g=>T.filter(x=>x[2]===g).reduce((a,[k])=>a+num(c.out[k]),0);
-    return `<div class="hit" role="option" id="hit${i}" data-hit="${i}" aria-selected="${i===active}"><div><strong>${mark(o.name,q)}</strong><div>${mark(o.phone,q)}</div><div class="sub">${mark(o.address,q)}</div></div>
+    return `<div class="hit" role="option" id="hit${i}" data-hit="${i}" aria-selected="${i===active}"><div><strong>${mark(o.phone,q)}</strong><div>${mark(o.name,q)}</div><div class="sub">${mark(o.collect||o.address,q)}</div></div>
     <div class="r">${c.nOut?`<div class="big">${plural(c.nOut)} ${c.soon?'to deliver':'out'}</div><div class="sub">${by('New')} new, ${by('Recycled')} recycled</div>`:`<div class="big">${o.closed?'Closed':'All boxes back'}</div>`}${c.due?`<div class="red">Refund ${usd(c.due)} to pay</div>`:c.owed?`<div class="red">Deposit ${usd(c.owed)} not collected</div>`:''}</div></div>`}).join('');
   pick(active,!keep);
 }

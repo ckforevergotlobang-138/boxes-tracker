@@ -3,7 +3,10 @@
 Tracks moving boxes sent to customers, the boxes they return, and the deposit and refund for each customer.
 
 - Two sizes (small, big), new or recycled, with a deposit for each box
-- Pop-up customer search by name, number or address (`Ctrl K`, `Cmd K` or `/`)
+- Pop-up customer search by mobile number (`Ctrl K`, `Cmd K` or `/`)
+- One unfinished delivery for each mobile number
+- A delivery address for boxes sent and a collection address for boxes returned
+- Deliveries and returns can be edited or deleted
 - Boxes can come back over several trips; the refund is paid one time, after all boxes are back
 - One shared staff password; records are kept in a private Vercel Blob store
 
